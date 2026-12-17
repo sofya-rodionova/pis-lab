@@ -1,0 +1,4 @@
+solution/node_modules/
+solution/.env
+solution/.env.local
+*.log
