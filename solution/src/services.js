@@ -193,23 +193,49 @@ export class RequestService {
                 throw new InputError('По этому обращению нет активного запроса на дополнение.', 409);
             }
             const correction = request.corrections.find(item => !item.respondedAt);
-            if (request instanceof ResidencePermitApplication) {
+            const isApplication = request instanceof ResidencePermitApplication;
+            let hasChanges;
+            if (isApplication) {
+                const previous = request.questionnaire;
                 const updated = Questionnaire.fromInput(applicantId, changes);
-                updated.id = request.questionnaire.id;
-                request.questionnaire = updated;
-                request.documentsReadyOn = pastDate(changes.readyOn, 'Дата готовности комплекта', today());
-                if (updated.basisSince && request.documentsReadyOn < updated.basisSince) {
+                if (!updated.isApplicationRouteApplicable()) {
+                    throw new InputError('Для подачи заявления нужно планировать проживание в РФ более трёх лет и ещё не иметь ВНЖ.');
+                }
+                const readyOn = pastDate(changes.readyOn, 'Дата готовности комплекта', today());
+                if (readyOn < updated.basisSince) {
                     throw new InputError('Комплект должен быть подготовлен после возникновения основания.');
                 }
-                await new ApplicationRepository(client).saveCorrectedApplication(request);
+                hasChanges = updated.plannedStayMonths !== previous.plannedStayMonths
+                    || updated.hasResidencePermit !== previous.hasResidencePermit
+                    || updated.applicationBasis !== previous.applicationBasis
+                    || updated.basisSince !== previous.basisSince
+                    || readyOn !== request.documentsReadyOn;
+                updated.id = previous.id;
+                request.questionnaire = updated;
+                request.documentsReadyOn = readyOn;
             } else {
+                const previous = { ...request };
                 await loadNoticeData(request, changes, repository);
+                hasChanges = request.permit.id !== previous.permit.id
+                    || request.periodStart !== previous.periodStart
+                    || request.periodEnd !== previous.periodEnd
+                    || request.residenceAddress !== previous.residenceAddress
+                    || Number(request.incomeAmount) !== Number(previous.incomeAmount);
+            }
+            if (!hasChanges && files.length === 0) {
+                throw new InputError('Исправьте хотя бы одно поле или приложите дополнительный документ.');
             }
             for (const file of files) {
                 const attachment = readAttachment(file);
                 request.addAttachment(new Attachment({ ...attachment, correctionRequestId: correction.id }));
             }
             const respondedAt = new Date();
+            if (isApplication) {
+                if (request.documentsReadyOn > localDate(request.submittedAt)) {
+                    request.submittedAt = respondedAt;
+                }
+                await new ApplicationRepository(client).saveCorrectedApplication(request);
+            }
             correction.markAnswered(respondedAt);
             request.recordStatus('in_review', applicantId, respondedAt);
             return repository.save(request);
@@ -238,6 +264,9 @@ export class ReviewService {
         const refusalReason = outcome === 'refused' ? requiredText(reason, 'Причина отказа', 2000) : null;
         const updated = await this.#update(requestId, 'in_review', request => {
             if (!(request instanceof ResidencePermitApplication)) throw new InputError('Это обращение не является заявлением на ВНЖ.');
+            if (outcome === 'approved' && !request.questionnaire.isApplicationRouteApplicable()) {
+                throw new InputError('Одобрение возможно при сроке проживания в РФ более трёх лет и отсутствии ВНЖ по анкете.', 409);
+            }
             const publishedAt = new Date();
             request.result = new ReviewResult({ officerId, outcome, refusalReason, publishedAt });
             request.recordStatus(outcome, officerId, publishedAt);

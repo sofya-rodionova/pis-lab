@@ -270,5 +270,8 @@ export class ApplicationRepository {
         await this.db.query('UPDATE application SET documents_ready_on = $1 WHERE request_id = $2', [
             application.documentsReadyOn, application.id
         ]);
+        await this.db.query('UPDATE request SET submitted_at = $1 WHERE id = $2', [
+            application.submittedAt, application.id
+        ]);
     }
 }
