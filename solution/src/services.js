@@ -231,9 +231,6 @@ export class RequestService {
             }
             const respondedAt = new Date();
             if (isApplication) {
-                if (request.documentsReadyOn > localDate(request.submittedAt)) {
-                    request.submittedAt = respondedAt;
-                }
                 await new ApplicationRepository(client).saveCorrectedApplication(request);
             }
             correction.markAnswered(respondedAt);
@@ -306,6 +303,8 @@ export class ReviewService {
     async acceptAnnualNotice(officerId, requestId) {
         const updated = await this.#update(requestId, 'in_review', request => {
             if (!(request instanceof AnnualNotice)) throw new InputError('Это обращение не является ежегодным уведомлением.');
+            const errors = request.validateForSubmission();
+            if (errors.invalidFields.length) throw new InputError(errors.invalidFields.join(' '), 409);
             const publishedAt = new Date();
             request.result = new ReviewResult({ officerId, outcome: 'accepted', refusalReason: null, publishedAt });
             request.recordStatus('accepted', officerId, publishedAt);

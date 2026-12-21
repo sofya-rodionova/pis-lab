@@ -28,12 +28,14 @@ class ApplicationController {
 
 function requestView(request) {
     const application = request instanceof ResidencePermitApplication;
+    const latestResponse = request.corrections.findLast(item => item.respondedAt);
     return {
         ...request,
         status: request.currentStatus(),
         preparationDeadline: application ? request.questionnaire.preparationDeadline() : null,
         submissionDeadline: application ? request.submissionDeadline() : request.confirmationDeadline(),
-        submissionDate: request.submittedAt ? localDate(request.submittedAt) : null
+        submissionDate: request.submittedAt ? localDate(request.submittedAt) : null,
+        correctionDate: latestResponse ? localDate(latestResponse.respondedAt) : null
     };
 }
 
@@ -186,8 +188,8 @@ app.use((error, _request, response, _next) => {
 });
 
 try {
-    const applied = await pool.query('SELECT count(*)::int AS total FROM schema_migration WHERE version IN (1, 2)');
-    if (applied.rows[0].total !== 2) throw new Error('Выполните scripts/Migrate.ps1 перед запуском.');
+    const applied = await pool.query('SELECT count(*)::int AS total FROM schema_migration WHERE version IN (1, 2, 3)');
+    if (applied.rows[0].total !== 3) throw new Error('Выполните scripts/Migrate.ps1 перед запуском.');
     const host = process.env.APP_HOST || '127.0.0.1';
     const port = Number(process.env.APP_PORT || 3000);
     const server = app.listen(port, host, () => console.log(`Портал доступен по адресу http://${host}:${port}`));

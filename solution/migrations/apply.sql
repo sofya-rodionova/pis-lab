@@ -16,3 +16,9 @@ SELECT NOT EXISTS (SELECT 1 FROM schema_migration WHERE version = 2) AS needs_of
     \ir 002_demo_officer.sql
     INSERT INTO schema_migration (version) VALUES (2);
 \endif
+
+SELECT NOT EXISTS (SELECT 1 FROM schema_migration WHERE version = 3) AS needs_submission_date_fix \gset
+\if :needs_submission_date_fix
+    \ir 003_restore_submission_dates.sql
+    INSERT INTO schema_migration (version) VALUES (3);
+\endif

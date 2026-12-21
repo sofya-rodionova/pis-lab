@@ -1,4 +1,4 @@
-import { addDays, addWorkingDays, anniversary, today } from './dates.js';
+import { addDays, addWorkingDays, anniversary, localDate, today } from './dates.js';
 import { InputError, isDate, pastDate, requiredText } from './validation.js';
 
 export const documentTypes = ['income', 'residence', 'medical', 'language'];
@@ -109,9 +109,10 @@ export class ResidencePermit {
 export class AnnualNotice extends ServiceRequest {
     validateForSubmission() {
         const invalidFields = [];
+        const submissionDate = this.submittedAt ? localDate(this.submittedAt) : today();
         if (!isDate(this.periodStart) || !isDate(this.periodEnd)
-            || this.periodEnd <= this.periodStart || this.periodEnd > today()) {
-            invalidFields.push('Выберите завершившийся год проживания по ВНЖ.');
+            || this.periodEnd <= this.periodStart || this.periodEnd > submissionDate) {
+            invalidFields.push('Выберите год проживания по ВНЖ, завершившийся к дате подачи уведомления.');
         }
         if (!this.residenceAddress) invalidFields.push('Укажите актуальный адрес проживания.');
         if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(this.incomeAmount)) invalidFields.push('Укажите доход за период.');

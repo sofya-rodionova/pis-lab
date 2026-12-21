@@ -112,6 +112,8 @@ export function noticeFields(today, permits, value = {}) {
 
 export function requestSummary(request, officer) {
     const items = [];
+    const revisedPreparation = request.documentsReadyOn && request.submissionDate && request.correctionDate
+        && request.documentsReadyOn > request.submissionDate;
     if (officer) items.push(['Телефон заявителя', request.phone]);
     if (request.questionnaire) {
         items.push(['Планируемый срок проживания', request.questionnaire.plannedStayMonths + ' мес.'],
@@ -119,20 +121,24 @@ export function requestSummary(request, officer) {
             ['Основание обращения', request.questionnaire.applicationBasis],
             ['Дата возникновения основания', date(request.questionnaire.basisSince)],
             ['Срок подготовки комплекта', date(request.preparationDeadline)]);
-        if (request.documentsReadyOn) items.push(['Комплект готов', date(request.documentsReadyOn)]);
+        if (request.documentsReadyOn) {
+            items.push([revisedPreparation ? 'Комплект готов по дополнению' : 'Комплект готов', date(request.documentsReadyOn)]);
+        }
     } else {
         items.push(['Номер ВНЖ', request.permit?.number], ['ВНЖ выдан', date(request.permit?.issuedOn)],
             ['Период подтверждения', date(request.periodStart) + ' — ' + date(request.periodEnd)],
             ['Адрес проживания', request.residenceAddress], ['Доход за период', money(request.incomeAmount)]);
     }
     if (request.submissionDate) items.push(['Подано', date(request.submissionDate)]);
+    if (request.correctionDate) items.push(['Последнее дополнение', date(request.correctionDate)]);
     if (request.submissionDeadline) items.push(['Крайняя дата подачи', date(request.submissionDeadline)]);
     const latePreparation = request.documentsReadyOn && request.preparationDeadline && request.documentsReadyOn > request.preparationDeadline;
-    const lateSubmission = request.submissionDate && request.submissionDeadline && request.submissionDate > request.submissionDeadline;
+    const relevantDate = revisedPreparation ? request.correctionDate : request.submissionDate;
+    const lateSubmission = relevantDate && request.submissionDeadline && relevantDate > request.submissionDeadline;
     return `<section class="panel stack"><h2>Сведения об обращении</h2>${details(items)}
         ${latePreparation || lateSubmission ? `<div class="notice attention">
             ${latePreparation ? '<p>Комплект подготовлен после указанного срока.</p>' : ''}
-            ${lateSubmission ? '<p>Обращение подано после указанного срока.</p>' : ''}
+            ${lateSubmission ? (revisedPreparation ? '<p>Дополнение отправлено после указанного срока.</p>' : '<p>Обращение подано после указанного срока.</p>') : ''}
         </div>` : ''}
     </section>`;
 }
