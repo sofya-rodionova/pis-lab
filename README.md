@@ -20,14 +20,29 @@
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\solution\scripts\Migrate.ps1 -Database pis_vnz -User pis_app
 Set-Location .\solution
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { New-Item -ItemType File -Path .env | Out-Null }
+notepad .env
 ```
 
-Укажите в `solution/.env` пароль роли в `PGPASSWORD` и при необходимости измените параметры подключения. Из каталога `solution` выполните команды ниже.
+Заполните `solution/.env` следующими параметрами, указав свой пароль роли `pis_app` в `PGPASSWORD`. При необходимости измените адрес, порт и имена базы и роли.
+
+```dotenv
+PGHOST=127.0.0.1
+PGPORT=5432
+PGDATABASE=pis_vnz
+PGUSER=pis_app
+PGPASSWORD=replace_with_your_password
+APP_HOST=127.0.0.1
+APP_PORT=3000
+APP_TIME_ZONE=Asia/Yekaterinburg
+```
+
+Сохраните файл и выполните команды ниже из каталога `solution`.
 
 ```powershell
 npm.cmd ci
 npm.cmd start
 ```
 
-Откройте [http://127.0.0.1:3000](http://127.0.0.1:3000). Учебная учётная запись сотрудника создаётся миграцией, номер телефона `+79000000011`. Заявитель регистрируется со своим учебным номером. Код подтверждения для обеих ролей `123456`.
+Откройте [http://127.0.0.1:3000](http://127.0.0.1:3000). Учебная учётная запись сотрудника создаётся миграцией, номер телефона `+79000000011`. Заявитель регистрируется со своим учебным номером. Код подтверждения для обеих ролей — `123456`.
+
