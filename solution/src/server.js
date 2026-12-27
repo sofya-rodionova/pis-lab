@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { rules } from './config.js';
 import { pool } from './db.js';
 import { localDate, today } from './dates.js';
 import { ResidencePermitApplication } from './domain.js';
@@ -29,13 +30,23 @@ class ApplicationController {
 function requestView(request) {
     const application = request instanceof ResidencePermitApplication;
     const latestResponse = request.corrections.findLast(item => item.respondedAt);
+    const submissionDate = request.submittedAt ? localDate(request.submittedAt) : null;
+    const correctionDate = latestResponse ? localDate(latestResponse.respondedAt) : null;
+    const preparationDeadline = application ? request.questionnaire.preparationDeadline() : null;
+    const submissionDeadline = application ? request.submissionDeadline() : request.confirmationDeadline();
+    const readyOn = application ? request.documentsReadyOn : null;
+    const revisedPreparation = Boolean(readyOn && submissionDate && correctionDate && readyOn > submissionDate);
+    const relevantDate = revisedPreparation ? correctionDate : submissionDate;
     return {
         ...request,
         status: request.currentStatus(),
-        preparationDeadline: application ? request.questionnaire.preparationDeadline() : null,
-        submissionDeadline: application ? request.submissionDeadline() : request.confirmationDeadline(),
-        submissionDate: request.submittedAt ? localDate(request.submittedAt) : null,
-        correctionDate: latestResponse ? localDate(latestResponse.respondedAt) : null
+        preparationDeadline,
+        submissionDeadline,
+        submissionDate,
+        correctionDate,
+        revisedPreparation,
+        latePreparation: Boolean(readyOn && preparationDeadline && readyOn > preparationDeadline),
+        lateSubmission: Boolean(relevantDate && submissionDeadline && relevantDate > submissionDeadline)
     };
 }
 
@@ -65,7 +76,7 @@ app.use((request, response, next) => {
 });
 app.use('/api', express.json({ limit: '13mb' }), async (request, response, next) => {
     response.set('Cache-Control', 'no-store');
-    if (request.method === 'POST' && request.get('origin') && request.get('origin') !== `${request.protocol}://${request.get('host')}`) {
+    if (['POST', 'DELETE'].includes(request.method) && request.get('origin') && request.get('origin') !== `${request.protocol}://${request.get('host')}`) {
         throw new InputError('Запрос должен быть отправлен из открытого кабинета.', 403);
     }
     request.account = await authService.getSession(sessionToken(request));
@@ -73,34 +84,42 @@ app.use('/api', express.json({ limit: '13mb' }), async (request, response, next)
     next();
 });
 
-app.get('/api/me', (request, response) => response.json({ account: request.account, today: today() }));
-for (const action of ['register', 'login']) {
-    app.post('/api/auth/' + action, async (request, response) => {
-        const account = await authService[action](request.body.phone, request.body.smsCode);
-        await authService.endSession(sessionToken(request));
-        const token = await authService.createSession(account);
-        response.cookie(cookieName, token, { ...cookieSettings, maxAge: sessionSeconds * 1000 });
-        response.json({ account, today: today() });
-    });
-}
-app.post('/api/auth/logout', async (request, response) => {
+app.get('/api/me', (request, response) => response.json({ account: request.account, today: today(), rules }));
+
+async function startSession(request, response, account) {
     await authService.endSession(sessionToken(request));
-    response.clearCookie(cookieName, cookieSettings).json({ ok: true });
+    const token = await authService.createSession(account);
+    response.cookie(cookieName, token, { ...cookieSettings, maxAge: sessionSeconds * 1000 });
+    response.status(201).json({ account, today: today(), rules });
+}
+
+app.post('/api/accounts', async (request, response) => {
+    const account = await authService.register(request.body.phone, request.body.smsCode);
+    await startSession(request, response, account);
+});
+app.post('/api/sessions', async (request, response) => {
+    const account = await authService.login(request.body.phone, request.body.smsCode);
+    await startSession(request, response, account);
+});
+app.delete('/api/sessions/current', async (request, response) => {
+    await authService.endSession(sessionToken(request));
+    response.clearCookie(cookieName, cookieSettings).status(204).end();
 });
 
 app.post('/api/questionnaires', applicantOnly, async (request, response) => {
     response.status(201).json(await applicationService.prepareChecklist(request.account.id, request.body));
 });
 app.post('/api/applications', applicantOnly, async (request, response) => {
-    response.status(201).json(requestView(await applicationService.openDraft(request.account.id, request.body.questionnaireId)));
+    const { request: draft, created } = await applicationService.openDraft(request.account.id, request.body.questionnaireId);
+    response.status(created ? 201 : 200).json(requestView(draft));
 });
 app.post('/api/applications/:id/attachments', applicantOnly, async (request, response) => {
     response.status(201).json(await applicationService.attachDocument(request.account.id, id(request.params.id), request.body));
 });
-app.post('/api/applications/:id/submit', applicantOnly, async (request, response) => {
+app.post('/api/applications/:id/submissions', applicantOnly, async (request, response) => {
     const controller = new ApplicationController(request.account);
     const result = await controller.submit(id(request.params.id), request.body.readyOn);
-    response.status(result.ok ? 200 : 422).json(result);
+    response.status(result.ok ? 201 : 422).json(result);
 });
 
 app.get('/api/permits', applicantOnly, async (request, response) => {

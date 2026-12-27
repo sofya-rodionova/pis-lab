@@ -4,19 +4,18 @@ const timeZone = process.env.APP_TIME_ZONE || 'Asia/Yekaterinburg';
 const localDateFormat = new Intl.DateTimeFormat('sv-SE', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
 });
-const calendarPath = process.env.WORK_CALENDAR_FILE;
-const calendar = calendarPath ? JSON.parse(readFileSync(calendarPath, 'utf8')) : {};
-const workingDays = new Set(calendar.workingDays ?? []);
-const nonWorkingDays = new Set(calendar.nonWorkingDays ?? []);
-const holidays = new Set([
-    '01-01', '01-02', '01-03', '01-04', '01-05', '01-06', '01-07', '01-08',
-    '02-23', '03-08', '05-01', '05-09', '06-12', '11-04'
-]);
-const transferredDaysOff = new Set([
-    '2026-01-09', '2026-03-09', '2026-05-11', '2026-12-31',
-    '2027-02-22', '2027-05-03', '2027-05-10', '2027-06-14', '2027-11-05', '2027-12-31'
-]);
-const transferredWorkingDays = new Set(['2027-02-20']);
+const calendarPath = process.env.WORK_CALENDAR_FILE || new URL('../config/work-calendar.json', import.meta.url);
+const calendar = JSON.parse(readFileSync(calendarPath, 'utf8'));
+for (const name of ['weekendDays', 'holidays', 'workingDays', 'nonWorkingDays']) {
+    if (!Array.isArray(calendar[name])) throw new Error(`Укажите массив ${name} в производственном календаре.`);
+}
+const weekendDays = new Set(calendar.weekendDays);
+if (weekendDays.size >= 7 || calendar.weekendDays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) {
+    throw new Error('В weekendDays укажите номера дней недели от 0 до 6, оставив хотя бы один рабочий день.');
+}
+const holidays = new Set(calendar.holidays);
+const workingDays = new Set(calendar.workingDays);
+const nonWorkingDays = new Set(calendar.nonWorkingDays);
 
 export function today() {
     return localDate(new Date());
@@ -45,9 +44,8 @@ export function addWorkingDays(value, days) {
 function isWorkingDay(value) {
     if (workingDays.has(value)) return true;
     if (nonWorkingDays.has(value)) return false;
-    if (transferredWorkingDays.has(value)) return true;
     const weekday = new Date(`${value}T00:00:00Z`).getUTCDay();
-    return weekday >= 1 && weekday <= 5 && !holidays.has(value.slice(5)) && !transferredDaysOff.has(value);
+    return !weekendDays.has(weekday) && !holidays.has(value.slice(5));
 }
 
 export function anniversary(issuedOn, years) {

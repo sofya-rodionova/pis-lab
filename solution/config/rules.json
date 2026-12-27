@@ -1,0 +1,6 @@
+{
+    "stayThresholdMonths": 36,
+    "preparationDays": 30,
+    "submissionWorkingDays": 10,
+    "confirmationDays": 60
+}

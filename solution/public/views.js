@@ -63,57 +63,9 @@ export function feedback() {
     return '<div class="feedback wide" data-feedback role="alert" hidden></div>';
 }
 
-export function questionnaireFields(today, value = {}, required = false) {
-    return `<label class="field">Планируемый срок проживания, месяцев
-        <input name="plannedStayMonths" type="number" min="0" max="1200" required value="${escape(value.plannedStayMonths ?? '')}">
-    </label>
-    <label class="field">Есть вид на жительство
-        <select name="hasResidencePermit">
-            <option value="false" ${value.hasResidencePermit ? '' : 'selected'}>Нет</option>
-            <option value="true" ${value.hasResidencePermit ? 'selected' : ''}>Да</option>
-        </select>
-    </label>
-    <label class="field wide">Основание обращения
-        <input name="applicationBasis" maxlength="1000" ${required ? 'required' : ''} value="${escape(value.applicationBasis)}">
-    </label>
-    <label class="field">Дата возникновения основания
-        <input name="basisSince" type="date" max="${today}" ${required ? 'required' : ''} value="${escape(value.basisSince)}">
-    </label>`;
-}
-
-export function noticeFields(today, permits, value = {}) {
-    const selected = value.permit?.id ? String(value.permit.id) : permits[0] ? String(permits[0].id) : 'external';
-    const year = value.permit && value.periodEnd ? Number(value.periodEnd.slice(0, 4)) - Number(value.permit.issuedOn.slice(0, 4)) : '';
-    return `<div class="field wide"><label for="permit-choice">Вид на жительство</label>
-        <select id="permit-choice" name="permitId" data-permit>
-            ${permits.map(permit => `<option value="${permit.id}" ${String(permit.id) === selected ? 'selected' : ''}>
-                ${escape(permit.number)} · выдан ${date(permit.issuedOn)}
-            </option>`).join('')}
-            <option value="external" ${selected === 'external' ? 'selected' : ''}>Ввести реквизиты ранее выданного ВНЖ</option>
-        </select>
-    </div>
-    <label class="field" data-external ${selected === 'external' ? '' : 'hidden'}>Номер ВНЖ
-        <input name="number" maxlength="80" ${selected === 'external' ? 'required' : 'disabled'}>
-    </label>
-    <label class="field" data-external ${selected === 'external' ? '' : 'hidden'}>Дата выдачи ВНЖ
-        <input name="issuedOn" type="date" max="${today}" ${selected === 'external' ? 'required' : 'disabled'}>
-    </label>
-    <label class="field">Год проживания по ВНЖ
-        <input name="year" type="number" min="1" max="100" required value="${year}" placeholder="Например, 1">
-        <small>Первый год заканчивается в первую годовщину выдачи.</small>
-    </label>
-    <label class="field">Доход за период, ₽
-        <input name="incomeAmount" inputmode="decimal" maxlength="15" required value="${escape(value.incomeAmount)}">
-    </label>
-    <label class="field wide">Актуальный адрес проживания
-        <input name="residenceAddress" maxlength="500" required value="${escape(value.residenceAddress)}">
-    </label>`;
-}
-
 export function requestSummary(request, officer) {
     const items = [];
-    const revisedPreparation = request.documentsReadyOn && request.submissionDate && request.correctionDate
-        && request.documentsReadyOn > request.submissionDate;
+    const { revisedPreparation, latePreparation, lateSubmission } = request;
     if (officer) items.push(['Телефон заявителя', request.phone]);
     if (request.questionnaire) {
         items.push(['Планируемый срок проживания', request.questionnaire.plannedStayMonths + ' мес.'],
@@ -132,9 +84,6 @@ export function requestSummary(request, officer) {
     if (request.submissionDate) items.push(['Подано', date(request.submissionDate)]);
     if (request.correctionDate) items.push(['Последнее дополнение', date(request.correctionDate)]);
     if (request.submissionDeadline) items.push(['Крайняя дата подачи', date(request.submissionDeadline)]);
-    const latePreparation = request.documentsReadyOn && request.preparationDeadline && request.documentsReadyOn > request.preparationDeadline;
-    const relevantDate = revisedPreparation ? request.correctionDate : request.submissionDate;
-    const lateSubmission = relevantDate && request.submissionDeadline && relevantDate > request.submissionDeadline;
     return `<section class="panel stack"><h2>Сведения об обращении</h2>${details(items)}
         ${latePreparation || lateSubmission ? `<div class="notice attention">
             ${latePreparation ? '<p>Комплект подготовлен после указанного срока.</p>' : ''}

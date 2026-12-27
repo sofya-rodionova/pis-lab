@@ -1,3 +1,4 @@
+import { rules } from './config.js';
 import { addDays, addWorkingDays, anniversary, localDate, today } from './dates.js';
 import { InputError, isDate, pastDate, requiredText } from './validation.js';
 
@@ -40,7 +41,7 @@ export class Questionnaire {
     }
 
     isApplicationRouteApplicable() {
-        return this.plannedStayMonths > 36 && !this.hasResidencePermit;
+        return this.plannedStayMonths > rules.stayThresholdMonths && !this.hasResidencePermit;
     }
 
     requiredDocuments() {
@@ -48,7 +49,7 @@ export class Questionnaire {
     }
 
     preparationDeadline() {
-        return this.basisSince ? addDays(this.basisSince, 30) : null;
+        return this.basisSince ? addDays(this.basisSince, rules.preparationDays) : null;
     }
 }
 
@@ -96,7 +97,7 @@ export class ResidencePermitApplication extends ServiceRequest {
     }
 
     submissionDeadline() {
-        return this.documentsReadyOn ? addWorkingDays(this.documentsReadyOn, 10) : null;
+        return this.documentsReadyOn ? addWorkingDays(this.documentsReadyOn, rules.submissionWorkingDays) : null;
     }
 }
 
@@ -129,7 +130,7 @@ export class AnnualNotice extends ServiceRequest {
     }
 
     confirmationDeadline() {
-        return this.periodEnd ? addDays(this.periodEnd, 60) : null;
+        return this.periodEnd ? addDays(this.periodEnd, rules.confirmationDays) : null;
     }
 }
 

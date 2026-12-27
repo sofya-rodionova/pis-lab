@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { rules } from './config.js';
 import { inTransaction, one, pool } from './db.js';
 import { localDate, today } from './dates.js';
 import {
@@ -90,11 +91,13 @@ export class ApplicationService {
             if (!questionnaire) throw new InputError('Анкета не найдена.', 404);
             if (!questionnaire.isApplicationRouteApplicable()) throw new InputError('По этой анкете маршрут подачи заявления недоступен.');
             if (questionnaire.requestId) {
-                return repository.requests.findForApplicant(questionnaire.requestId, applicantId);
+                const request = await repository.requests.findForApplicant(questionnaire.requestId, applicantId);
+                return { request, created: false };
             }
-            return repository.saveDraft(new ResidencePermitApplication({
+            const request = await repository.saveDraft(new ResidencePermitApplication({
                 applicantId, questionnaire, requestType: 'application', documentsReadyOn: null, submittedAt: null
             }));
+            return { request, created: true };
         });
     }
 
@@ -199,7 +202,7 @@ export class RequestService {
                 const previous = request.questionnaire;
                 const updated = Questionnaire.fromInput(applicantId, changes);
                 if (!updated.isApplicationRouteApplicable()) {
-                    throw new InputError('Для подачи заявления нужно планировать проживание в РФ более трёх лет и ещё не иметь ВНЖ.');
+                    throw new InputError(`Для подачи заявления нужно планировать проживание в РФ дольше ${rules.stayThresholdMonths} мес. и ещё не иметь ВНЖ.`);
                 }
                 const readyOn = pastDate(changes.readyOn, 'Дата готовности комплекта', today());
                 if (readyOn < updated.basisSince) {
@@ -262,7 +265,7 @@ export class ReviewService {
         const updated = await this.#update(requestId, 'in_review', request => {
             if (!(request instanceof ResidencePermitApplication)) throw new InputError('Это обращение не является заявлением на ВНЖ.');
             if (outcome === 'approved' && !request.questionnaire.isApplicationRouteApplicable()) {
-                throw new InputError('Одобрение возможно при сроке проживания в РФ более трёх лет и отсутствии ВНЖ по анкете.', 409);
+                throw new InputError(`Одобрение возможно при сроке проживания в РФ больше ${rules.stayThresholdMonths} мес. и отсутствии ВНЖ по анкете.`, 409);
             }
             const publishedAt = new Date();
             request.result = new ReviewResult({ officerId, outcome, refusalReason, publishedAt });
