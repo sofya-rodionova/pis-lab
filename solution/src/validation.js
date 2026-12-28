@@ -1,3 +1,5 @@
+import { documentTypes } from './config.js';
+
 export class InputError extends Error {
     constructor(message, status = 400) {
         super(message);
@@ -38,11 +40,12 @@ const fileSignatures = [
     { extension: /\.png$/i, bytes: Buffer.from('89504e470d0a1a0a', 'hex') },
     { extension: /\.jpe?g$/i, bytes: Buffer.from('ffd8ff', 'hex') }
 ];
-const allowedDocumentTypes = new Set(['income', 'residence', 'medical', 'language', 'additional']);
-
 export function readAttachment(value) {
     const fileName = requiredText(value?.fileName, 'Имя файла', 160);
-    if (!allowedDocumentTypes.has(value.documentType) || typeof value.content !== 'string'
+    if (typeof value.documentType !== 'string' || !Object.hasOwn(documentTypes, value.documentType)) {
+        throw new InputError('Выберите допустимый вид документа.');
+    }
+    if (typeof value.content !== 'string'
         || !/^[\w+/]+={0,2}$/.test(value.content) || value.content.length > 4 * 1024 * 1024) {
         throw new InputError('Выберите документ в формате PDF, PNG или JPEG размером до 3 МБ.');
     }

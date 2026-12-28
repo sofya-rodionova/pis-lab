@@ -22,3 +22,9 @@ SELECT NOT EXISTS (SELECT 1 FROM schema_migration WHERE version = 3) AS needs_su
     \ir 003_restore_submission_dates.sql
     INSERT INTO schema_migration (version) VALUES (3);
 \endif
+
+SELECT NOT EXISTS (SELECT 1 FROM schema_migration WHERE version = 4) AS needs_readiness_tracking \gset
+\if :needs_readiness_tracking
+    \ir 004_track_readiness_and_configure_documents.sql
+    INSERT INTO schema_migration (version) VALUES (4);
+\endif

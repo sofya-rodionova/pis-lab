@@ -2,8 +2,10 @@ import {
     badge, correctionHistory, escape, heading, requestFiles, requestHistory, requestList, requestResult, requestSummary, typeLabel
 } from './views.js';
 import { ApplicationForm } from './forms/application.js';
+import { attachmentForm, bindAttachment } from './forms/attachment.js';
 import { renderAuth } from './forms/auth.js';
 import { bindCorrection, correctionForm } from './forms/correction.js';
+import { bindIssuance, issuanceForm } from './forms/issuance.js';
 import { renderNotice } from './forms/notice.js';
 import { renderQuestionnaire } from './forms/questionnaire.js';
 import { bindReview, reviewForm } from './forms/review.js';
@@ -107,7 +109,8 @@ function renderRequest(request, permits) {
     const officer = state.account.role === 'officer';
     const draft = request.requestType === 'application' && !request.submittedAt ? new ApplicationForm(request, formPage) : null;
     const correcting = !officer && request.status === 'needs_correction';
-    const reviewing = officer && ['in_review', 'approved'].includes(request.status);
+    const reviewing = officer && request.status === 'in_review';
+    const issuing = officer && request.status === 'approved';
     main.innerHTML = `<div class="stack">
         <div class="heading-bar">
             ${heading(typeLabel(request.requestType) + ' № ' + request.id, '', '#home')}
@@ -119,14 +122,22 @@ function renderRequest(request, permits) {
         ${correcting ? correctionForm(request, permits, state.today) : ''}
         <div class="columns">
             ${requestSummary(request, officer)}
-            <div class="stack">${requestFiles(request)}${requestHistory(request)}</div>
+            <div class="stack">${requestFiles(request, state.documentLabels)}${requestHistory(request)}</div>
         </div>
-        ${draft ? draft.template() : ''}
-        ${reviewing ? reviewForm(request, state.today) : ''}
+        ${draft ? `<section class="panel stack"><h2>Подача заявления</h2>
+            ${attachmentForm(state.documentLabels)}
+            ${draft.template()}
+        </section>` : ''}
+        ${reviewing ? reviewForm(request) : ''}
+        ${issuing ? issuanceForm(state.today) : ''}
     </div>`;
-    draft?.bind(main);
+    if (draft) {
+        bindAttachment(formPage, request.id);
+        draft.bind(main);
+    }
     if (correcting) bindCorrection(formPage, request);
     if (reviewing) bindReview(formPage, request);
+    if (issuing) bindIssuance(formPage, request.id);
 }
 
 async function render() {

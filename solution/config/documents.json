@@ -1,0 +1,7 @@
+{
+    "income": { "label": "Подтверждение дохода", "required": true },
+    "residence": { "label": "Подтверждение места проживания", "required": true },
+    "medical": { "label": "Медицинские документы", "required": true },
+    "language": { "label": "Подтверждение знания языка", "required": true },
+    "additional": { "label": "Дополнительный документ", "required": false }
+}

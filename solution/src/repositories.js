@@ -179,8 +179,9 @@ export class RequestRepository {
             `, [requestId, correction.officerId, correction.instructions, correction.requestedAt]));
         } else if (correction.respondedAt) {
             await this.db.query(`
-                UPDATE correction_request SET responded_at = $1 WHERE id = $2 AND responded_at IS NULL
-            `, [correction.respondedAt, correction.id]);
+                UPDATE correction_request SET responded_at = $1, documents_ready_on = $2
+                WHERE id = $3 AND responded_at IS NULL
+            `, [correction.respondedAt, correction.documentsReadyOn ?? null, correction.id]);
         }
     }
 

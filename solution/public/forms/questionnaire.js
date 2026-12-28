@@ -1,4 +1,4 @@
-import { date, documentLabels, escape, feedback, heading } from '../views.js';
+import { date, escape, feedback, heading } from '../views.js';
 import { bindForm } from './common.js';
 
 export function questionnaireFields(today, value = {}, required = false) {
@@ -49,7 +49,7 @@ export function renderQuestionnaire({ main, state, api, go }) {
             return;
         }
         panel.innerHTML = `<h2>Документы для подачи</h2>
-            <ul class="checklist">${checklist.requiredDocuments.map(type => `<li>${documentLabels[type]}</li>`).join('')}</ul>
+            <ul class="checklist">${checklist.requiredDocuments.map(type => `<li>${escape(state.documentLabels[type] ?? type)}</li>`).join('')}</ul>
             <p class="notice">Подготовьте комплект до ${date(checklist.preparationDeadline)}. Срок отсчитывается от даты возникновения основания.</p>
             <form id="open-draft" class="form-grid">${feedback()}
                 <div class="actions"><button class="button" type="submit">Перейти к заявлению</button></div>

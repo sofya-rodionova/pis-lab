@@ -3,12 +3,6 @@ export const statusLabels = {
     approved: 'Одобрено', refused: 'Отказано', issued: 'ВНЖ выдан', accepted: 'Принято'
 };
 
-export const documentLabels = {
-    income: 'Подтверждение дохода', residence: 'Подтверждение места проживания',
-    medical: 'Медицинские документы', language: 'Подтверждение знания языка',
-    additional: 'Дополнительный документ'
-};
-
 export function escape(value = '') {
     return String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -83,20 +77,22 @@ export function requestSummary(request, officer) {
     }
     if (request.submissionDate) items.push(['Подано', date(request.submissionDate)]);
     if (request.correctionDate) items.push(['Последнее дополнение', date(request.correctionDate)]);
+    if (request.readinessCorrectionDate) items.push(['Дата ответа с новой датой готовности', date(request.readinessCorrectionDate)]);
     if (request.submissionDeadline) items.push(['Крайняя дата подачи', date(request.submissionDeadline)]);
     return `<section class="panel stack"><h2>Сведения об обращении</h2>${details(items)}
-        ${latePreparation || lateSubmission ? `<div class="notice attention">
+        ${latePreparation || lateSubmission || lateSubmission === null ? `<div class="notice attention">
             ${latePreparation ? '<p>Комплект подготовлен после указанного срока.</p>' : ''}
             ${lateSubmission ? (revisedPreparation ? '<p>Дополнение отправлено после указанного срока.</p>' : '<p>Обращение подано после указанного срока.</p>') : ''}
+            ${lateSubmission === null ? '<p>По истории обращения нельзя определить, когда была уточнена дата готовности комплекта.</p>' : ''}
         </div>` : ''}
     </section>`;
 }
 
-export function requestFiles(request) {
+export function requestFiles(request, documentLabels) {
     return `<section class="panel stack"><h2>Вложения</h2>
         ${request.attachments.length ? `<ul class="files">${request.attachments.map(file => `<li>
             <a href="/api/requests/${request.id}/attachments/${file.id}">${escape(file.fileName)}</a>
-            <span class="muted small">${escape(documentLabels[file.documentType])}${file.correctionRequestId ? ' · ответ сотруднику' : ''}</span>
+            <span class="muted small">${escape(documentLabels[file.documentType] ?? file.documentType)}${file.correctionRequestId ? ' · ответ сотруднику' : ''}</span>
         </li>`).join('')}</ul>` : '<p class="muted">Файлы ещё не прикреплены.</p>'}
     </section>`;
 }

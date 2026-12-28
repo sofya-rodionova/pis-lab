@@ -208,11 +208,13 @@ export class RequestService {
                 if (readyOn < updated.basisSince) {
                     throw new InputError('Комплект должен быть подготовлен после возникновения основания.');
                 }
+                const readinessChanged = readyOn !== request.documentsReadyOn;
                 hasChanges = updated.plannedStayMonths !== previous.plannedStayMonths
                     || updated.hasResidencePermit !== previous.hasResidencePermit
                     || updated.applicationBasis !== previous.applicationBasis
                     || updated.basisSince !== previous.basisSince
-                    || readyOn !== request.documentsReadyOn;
+                    || readinessChanged;
+                if (readinessChanged) correction.documentsReadyOn = readyOn;
                 updated.id = previous.id;
                 request.questionnaire = updated;
                 request.documentsReadyOn = readyOn;

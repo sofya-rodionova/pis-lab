@@ -1,8 +1,7 @@
-import { rules } from './config.js';
+import { requiredDocumentTypes, rules } from './config.js';
 import { addDays, addWorkingDays, anniversary, localDate, today } from './dates.js';
 import { InputError, isDate, pastDate, requiredText } from './validation.js';
 
-export const documentTypes = ['income', 'residence', 'medical', 'language'];
 export const completedStatuses = ['issued', 'refused', 'accepted'];
 
 export class Account {
@@ -45,7 +44,7 @@ export class Questionnaire {
     }
 
     requiredDocuments() {
-        return this.isApplicationRouteApplicable() ? [...documentTypes] : [];
+        return this.isApplicationRouteApplicable() ? [...requiredDocumentTypes] : [];
     }
 
     preparationDeadline() {
@@ -86,7 +85,7 @@ export class ResidencePermitApplication extends ServiceRequest {
             invalidFields.push('Укажите дату готовности комплекта между датой возникновения основания и сегодняшним днём.');
         }
         const attached = new Set(this.attachments.map(file => file.documentType));
-        const missingDocuments = documentTypes.filter(type => !attached.has(type));
+        const missingDocuments = requiredDocumentTypes.filter(type => !attached.has(type));
         return { invalidFields, missingDocuments };
     }
 

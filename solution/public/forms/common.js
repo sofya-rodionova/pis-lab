@@ -1,6 +1,6 @@
-import { documentLabels, escape } from '../views.js';
+import { escape } from '../views.js';
 
-function showError(container, error) {
+function showError(container, error, documentLabels) {
     const fields = error.data?.invalidFields ?? [];
     const missing = (error.data?.missingDocuments ?? []).map(type => documentLabels[type] ?? type);
     container.hidden = false;
@@ -9,7 +9,7 @@ function showError(container, error) {
         ${missing.length ? `<p>Нужно приложить</p><ul>${missing.map(text => `<li>${escape(text)}</li>`).join('')}</ul>` : ''}`;
 }
 
-export function bindForm(form, handler) {
+export function bindForm(form, handler, documentLabels = {}) {
     if (!form) return;
     form.addEventListener('submit', async event => {
         event.preventDefault();
@@ -20,7 +20,7 @@ export function bindForm(form, handler) {
         try {
             await handler(new FormData(form), form);
         } catch (error) {
-            showError(errors, error);
+            showError(errors, error, documentLabels);
         } finally {
             submit.disabled = false;
         }

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { rules } from './config.js';
+import { documentLabels, rules } from './config.js';
 import { pool } from './db.js';
 import { localDate, today } from './dates.js';
 import { ResidencePermitApplication } from './domain.js';
@@ -35,8 +35,20 @@ function requestView(request) {
     const preparationDeadline = application ? request.questionnaire.preparationDeadline() : null;
     const submissionDeadline = application ? request.submissionDeadline() : request.confirmationDeadline();
     const readyOn = application ? request.documentsReadyOn : null;
-    const revisedPreparation = Boolean(readyOn && submissionDate && correctionDate && readyOn > submissionDate);
-    const relevantDate = revisedPreparation ? correctionDate : submissionDate;
+    const revisedPreparation = Boolean(readyOn && submissionDate && readyOn > submissionDate);
+    let readinessCorrectionDate = null;
+    if (revisedPreparation) {
+        const readinessResponse = request.corrections.findLast(item => item.documentsReadyOn === readyOn && item.respondedAt);
+        if (readinessResponse) {
+            readinessCorrectionDate = localDate(readinessResponse.respondedAt);
+        } else {
+            // Старые записи не содержат даты готовности по ответам. Используем дату, только если подходит один ответ.
+            const possibleDates = request.corrections.filter(item => item.respondedAt)
+                .map(item => localDate(item.respondedAt)).filter(date => date >= readyOn);
+            if (possibleDates.length === 1) readinessCorrectionDate = possibleDates[0];
+        }
+    }
+    const relevantDate = revisedPreparation ? readinessCorrectionDate : submissionDate;
     return {
         ...request,
         status: request.currentStatus(),
@@ -44,9 +56,10 @@ function requestView(request) {
         submissionDeadline,
         submissionDate,
         correctionDate,
+        readinessCorrectionDate,
         revisedPreparation,
         latePreparation: Boolean(readyOn && preparationDeadline && readyOn > preparationDeadline),
-        lateSubmission: Boolean(relevantDate && submissionDeadline && relevantDate > submissionDeadline)
+        lateSubmission: revisedPreparation && !relevantDate ? null : Boolean(relevantDate && submissionDeadline && relevantDate > submissionDeadline)
     };
 }
 
@@ -84,7 +97,7 @@ app.use('/api', express.json({ limit: '13mb' }), async (request, response, next)
     next();
 });
 
-app.get('/api/me', (request, response) => response.json({ account: request.account, today: today(), rules }));
+app.get('/api/me', (request, response) => response.json({ account: request.account, today: today(), rules, documentLabels }));
 
 async function startSession(request, response, account) {
     await authService.endSession(sessionToken(request));
@@ -207,8 +220,8 @@ app.use((error, _request, response, _next) => {
 });
 
 try {
-    const applied = await pool.query('SELECT count(*)::int AS total FROM schema_migration WHERE version IN (1, 2, 3)');
-    if (applied.rows[0].total !== 3) throw new Error('Выполните scripts/Migrate.ps1 перед запуском.');
+    const applied = await pool.query('SELECT count(*)::int AS total FROM schema_migration WHERE version IN (1, 2, 3, 4)');
+    if (applied.rows[0].total !== 4) throw new Error('Выполните scripts/Migrate.ps1 перед запуском.');
     const host = process.env.APP_HOST || '127.0.0.1';
     const port = Number(process.env.APP_PORT || 3000);
     const server = app.listen(port, host, () => console.log(`Портал доступен по адресу http://${host}:${port}`));
